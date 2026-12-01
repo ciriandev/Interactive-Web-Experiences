@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong · Interactive Web Experiences</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            background: #000;
+            color: #fff;
+            font-family: system-ui, "Segoe UI", Arial, sans-serif;
+        }
+        canvas {
+            width: min(600px, 100%);
+            height: auto;
+            aspect-ratio: 3 / 2;
+            border: 2px solid #fff;
+            touch-action: none;
+            cursor: none;
+        }
+        .help { color: #aaa; font-size: 14px; text-align: center; margin: 0; }
+        .help kbd { border: 1px solid #555; border-radius: 4px; padding: 1px 6px; color: #fff; }
+        a.back { position: fixed; top: 12px; left: 16px; color: #aaa; text-decoration: none; font-size: 14px; }
+        a.back:hover { color: #fff; }
+    </style>
+</head>
+<body>
+    <a class="back" href="./">← Volver</a>
+    <canvas id="pong" width="600" height="400" aria-label="Juego de Pong"></canvas>
+    <p class="help">
+        Mueve tu pala con <kbd>↑</kbd> <kbd>↓</kbd>, el ratón o el dedo · <kbd>Espacio</kbd> pausa · gana quien llegue a 7
+    </p>
+
+    <script>
+        const canvas = document.getElementById('pong');
+        const context = canvas.getContext('2d');
+
+        const WIN_SCORE = 7;
+        const PADDLE_SPEED = 7;
+        const AI_LEVEL = 0.1; // Más alto = la máquina reacciona más rápido
+
+        const paddleWidth = 10, paddleHeight = 100;
+
+        const user = {
+            x: 0,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            score: 0
+        };
+
+        const computer = {
+            x: canvas.width - paddleWidth,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            score: 0
+        };
+
+        const ball = { x: 0, y: 0, radius: 10, speed: 5, velocityX: 0, velocityY: 0 };
+
+        const keys = { up: false, down: false };
+        let paused = false;
+        let winner = null;
+
+        function drawRect(x, y, w, h, color = '#fff') {
+            context.fillStyle = color;
+            context.fillRect(x, y, w, h);
+        }
+
+        function drawCircle(x, y, r) {
+            context.fillStyle = '#fff';
+            context.beginPath();
+            context.arc(x, y, r, 0, Math.PI * 2);
+            context.fill();
+        }
+
+        function drawText(text, x, y, size = 35) {
+            context.fillStyle = '#fff';
+            context.font = `${size}px Arial`;
+            context.textAlign = 'center';
+            context.fillText(text, x, y);
+        }
+
+        function drawNet() {
+            for (let i = 0; i <= canvas.height; i += 15) {
+                drawRect(canvas.width / 2 - 1, i, 2, 10);
+            }
+        }
+
+        function render() {
+            drawRect(0, 0, canvas.width, canvas.height, '#000');
+            drawNet();
+            drawText(user.score, canvas.width / 4, canvas.height / 5);
+            drawText(computer.score, 3 * canvas.width / 4, canvas.height / 5);
+            drawRect(user.x, user.y, user.width, user.height);
+            drawRect(computer.x, computer.y, computer.width, computer.height);
+            drawCircle(ball.x, ball.y, ball.radius);
+
+            if (winner) {
+                drawRect(0, 0, canvas.width, canvas.height, 'rgba(0,0,0,0.7)');
+                drawText(winner === user ? '¡Has ganado!' : 'Gana la máquina', canvas.width / 2, canvas.height / 2 - 10, 40);
+                drawText('Pulsa Espacio o toca para jugar otra vez', canvas.width / 2, canvas.height / 2 + 35, 18);
+            } else if (paused) {
+                drawRect(0, 0, canvas.width, canvas.height, 'rgba(0,0,0,0.6)');
+                drawText('Pausa', canvas.width / 2, canvas.height / 2 + 12, 40);
+            }
+        }
+
+        function clampPaddle(p) {
+            p.y = Math.max(0, Math.min(canvas.height - p.height, p.y));
+        }
+
+        function collision(b, p) {
+            return b.x - b.radius < p.x + p.width &&
+                   b.x + b.radius > p.x &&
+                   b.y - b.radius < p.y + p.height &&
+                   b.y + b.radius > p.y;
+        }
+
+        function resetBall(direction) {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.speed = 5;
+            const angle = (Math.random() - 0.5) * (Math.PI / 3); // saque con ángulo aleatorio
+            ball.velocityX = direction * ball.speed * Math.cos(angle);
+            ball.velocityY = ball.speed * Math.sin(angle);
+        }
+
+        function newGame() {
+            user.score = 0;
+            computer.score = 0;
+            winner = null;
+            paused = false;
+            resetBall(Math.random() < 0.5 ? -1 : 1);
+        }
+
+        function update() {
+            // Pala del jugador con teclado: movimiento continuo mientras se mantiene la tecla
+            if (keys.up) user.y -= PADDLE_SPEED;
+            if (keys.down) user.y += PADDLE_SPEED;
+            clampPaddle(user);
+
+            ball.x += ball.velocityX;
+            ball.y += ball.velocityY;
+
+            // Rebote arriba y abajo
+            if (ball.y - ball.radius < 0) {
+                ball.y = ball.radius;
+                ball.velocityY = Math.abs(ball.velocityY);
+            } else if (ball.y + ball.radius > canvas.height) {
+                ball.y = canvas.height - ball.radius;
+                ball.velocityY = -Math.abs(ball.velocityY);
+            }
+
+            const player = (ball.x < canvas.width / 2) ? user : computer;
+
+            if (collision(ball, player)) {
+                // El ángulo de salida depende de en qué punto de la pala golpea la bola
+                const collidePoint = (ball.y - (player.y + player.height / 2)) / (player.height / 2);
+                const angleRad = (Math.PI / 4) * collidePoint;
+                const direction = (player === user) ? 1 : -1;
+                ball.speed += 0.5;
+                ball.velocityX = direction * ball.speed * Math.cos(angleRad);
+                ball.velocityY = ball.speed * Math.sin(angleRad);
+                // Saca la bola de la pala para que no se quede "pegada"
+                ball.x = player === user ? user.x + user.width + ball.radius : computer.x - ball.radius;
+            }
+
+            if (ball.x - ball.radius < 0) {
+                computer.score++;
+                resetBall(1);
+            } else if (ball.x + ball.radius > canvas.width) {
+                user.score++;
+                resetBall(-1);
+            }
+
+            if (user.score >= WIN_SCORE) winner = user;
+            else if (computer.score >= WIN_SCORE) winner = computer;
+
+            // La máquina sigue la bola con algo de retraso
+            computer.y += (ball.y - (computer.y + computer.height / 2)) * AI_LEVEL;
+            clampPaddle(computer);
+        }
+
+        function loop() {
+            if (!paused && !winner) update();
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        // Teclado
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp') { keys.up = true; e.preventDefault(); }
+            else if (e.key === 'ArrowDown') { keys.down = true; e.preventDefault(); }
+            else if (e.key === ' ') {
+                e.preventDefault();
+                if (winner) newGame(); else paused = !paused;
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowUp') keys.up = false;
+            else if (e.key === 'ArrowDown') keys.down = false;
+        });
+
+        // Ratón y pantalla táctil: la pala sigue al puntero
+        function moveToPointer(clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const y = (clientY - rect.top) * (canvas.height / rect.height);
+            user.y = y - user.height / 2;
+            clampPaddle(user);
+        }
+        canvas.addEventListener('pointermove', (e) => moveToPointer(e.clientY));
+        canvas.addEventListener('pointerdown', (e) => {
+            if (winner) newGame();
+            moveToPointer(e.clientY);
+        });
+
+        newGame();
+        loop();
+    </script>
+</body>
+</html>

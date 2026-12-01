@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Efecto Matrix · Interactive Web Experiences</title>
+    <style>
+        :root { --color: rgb(0, 255, 0); }
+        body {
+            margin: 0;
+            overflow: hidden;
+            height: 100vh;
+            background-color: black;
+            font-family: system-ui, "Segoe UI", Arial, sans-serif;
+        }
+        canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .panel {
+            position: absolute;
+            left: 12px;
+            bottom: 12px;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px 14px;
+            border: 1px solid var(--color);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.75);
+            color: var(--color);
+            font-size: 14px;
+            transition: opacity .4s;
+        }
+        .panel.oculto { opacity: 0; pointer-events: none; }
+        .fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .rgb-input {
+            width: 56px;
+            text-align: center;
+            background-color: #111;
+            color: var(--color);
+            border: 1px solid #333;
+            font-size: 14px;
+            border-radius: 5px;
+            padding: 3px;
+            outline: none;
+        }
+        #slider { width: 180px; accent-color: var(--color); }
+        a.back {
+            position: absolute; top: 12px; left: 16px; z-index: 10;
+            color: var(--color); text-decoration: none; font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <canvas></canvas>
+    <a class="back" href="./">← Volver</a>
+
+    <div class="panel" id="panel">
+        <div class="fila">
+            <label>R <input id="r" class="rgb-input" type="number" min="0" max="255" value="0"></label>
+            <label>G <input id="g" class="rgb-input" type="number" min="0" max="255" value="255"></label>
+            <label>B <input id="b" class="rgb-input" type="number" min="0" max="255" value="0"></label>
+        </div>
+        <div class="fila">
+            <label for="slider">Caracteres japoneses</label>
+            <input id="slider" type="range" min="0" max="100" value="0">
+            <span id="percentage">0%</span>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.querySelector('canvas');
+        const ctx = canvas.getContext('2d');
+
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        const specialCharacters = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
+        const fontSize = 16;
+
+        let drops = [];
+
+        // Ajusta el canvas a la ventana y crea una "gota" por columna
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const columns = Math.floor(canvas.width / fontSize);
+            // Conserva las gotas existentes y añade las que falten
+            drops = Array.from({ length: columns }, (_, i) => drops[i] ?? Math.floor(Math.random() * -50));
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        const slider = document.getElementById('slider');
+        const percentageDisplay = document.getElementById('percentage');
+        const inputs = ['r', 'g', 'b'].map(id => document.getElementById(id));
+        const panel = document.getElementById('panel');
+
+        let color = 'rgb(0, 255, 0)';
+
+        // Lee los campos RGB limitando cada valor a 0-255
+        function updateColor() {
+            const [r, g, b] = inputs.map(input => {
+                const v = parseInt(input.value, 10);
+                return Number.isNaN(v) ? 0 : Math.max(0, Math.min(255, v));
+            });
+            color = `rgb(${r}, ${g}, ${b})`;
+            document.documentElement.style.setProperty('--color', color);
+        }
+        inputs.forEach(input => input.addEventListener('input', updateColor));
+
+        slider.addEventListener('input', (e) => {
+            percentageDisplay.textContent = `${e.target.value}%`;
+        });
+
+        // Los controles aparecen al mover el ratón o tocar la pantalla y se ocultan a los 3 s
+        let hideTimer;
+        function showControls() {
+            panel.classList.remove('oculto');
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(() => {
+                if (!panel.matches(':hover') && !panel.contains(document.activeElement)) {
+                    panel.classList.add('oculto');
+                }
+            }, 3000);
+        }
+        ['mousemove', 'touchstart', 'keydown'].forEach(evt => document.addEventListener(evt, showControls, { passive: true }));
+        showControls();
+
+        function draw() {
+            // Capa negra semitransparente: deja la estela de las letras
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.font = `${fontSize}px monospace`;
+            ctx.fillStyle = color;
+
+            const specialChance = slider.value / 100;
+            drops.forEach((y, i) => {
+                const pool = Math.random() < specialChance ? specialCharacters : letters;
+                const text = pool[Math.floor(Math.random() * pool.length)];
+                ctx.fillText(text, i * fontSize, y * fontSize);
+
+                if (y * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            });
+        }
+
+        setInterval(draw, 50);
+    </script>
+</body>
+</html>

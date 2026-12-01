@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Web Experiences · CirianDev</title>
+    <meta name="description" content="Experimentos web interactivos con HTML5 Canvas y JavaScript: Pong y efecto Matrix.">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #0b0d12;
+            color: #e8eaf0;
+            font-family: system-ui, "Segoe UI", Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 48px 16px;
+        }
+        header { text-align: center; max-width: 640px; }
+        h1 { font-size: clamp(28px, 6vw, 44px); margin: 0 0 8px; letter-spacing: .5px; }
+        header p { color: #9aa1b2; margin: 0; line-height: 1.5; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 760px;
+            margin-top: 40px;
+        }
+        a.card {
+            display: block;
+            border: 1px solid #252a36;
+            border-radius: 14px;
+            overflow: hidden;
+            color: inherit;
+            text-decoration: none;
+            background: #12151c;
+            transition: transform .2s, border-color .2s;
+        }
+        a.card:hover, a.card:focus-visible { transform: translateY(-4px); border-color: #4a6fa5; }
+        .preview { aspect-ratio: 520 / 240; display: block; width: 100%; background: #000; }
+        .info { padding: 16px 18px 18px; }
+        .info h2 { margin: 0 0 6px; font-size: 20px; }
+        .info p { margin: 0; color: #9aa1b2; font-size: 14px; line-height: 1.5; }
+        .tags { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+        .tags span { font-size: 12px; border: 1px solid #2d3341; border-radius: 99px; padding: 2px 9px; color: #b9c1d6; }
+        footer { margin-top: auto; padding-top: 48px; color: #6b7285; font-size: 13px; }
+        footer a { color: #9aa1b2; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Interactive Web Experiences</h1>
+        <p>Pequeños experimentos con HTML5 Canvas y JavaScript puro, sin librerías.</p>
+    </header>
+
+    <main class="grid">
+        <a class="card" href="pong.html">
+            <canvas class="preview" id="prev-pong" width="520" height="240" aria-hidden="true"></canvas>
+            <div class="info">
+                <h2>Pong</h2>
+                <p>El clásico contra la máquina. Se juega con teclado, ratón o pantalla táctil, y la bola acelera en cada golpe.</p>
+                <div class="tags"><span>Canvas</span><span>Game loop</span><span>Colisiones</span></div>
+            </div>
+        </a>
+        <a class="card" href="matrix.html">
+            <canvas class="preview" id="prev-matrix" width="520" height="240" aria-hidden="true"></canvas>
+            <div class="info">
+                <h2>Efecto Matrix</h2>
+                <p>Lluvia de caracteres con color RGB configurable y proporción de caracteres japoneses ajustable.</p>
+                <div class="tags"><span>Canvas</span><span>Animación</span><span>Controles en vivo</span></div>
+            </div>
+        </a>
+    </main>
+
+    <footer>
+        Hecho por <a href="https://github.com/ciriandev">CirianDev</a> ·
+        <a href="https://github.com/ciriandev/Interactive-Web-Experiences">Código fuente</a>
+    </footer>
+
+    <script>
+        // Miniaturas animadas de cada experimento
+        (function pongPreview() {
+            const c = document.getElementById('prev-pong'), ctx = c.getContext('2d');
+            let x = 260, y = 170, vx = 4, vy = 3;
+            (function frame() {
+                x += vx; y += vy;
+                if (y < 8 || y > c.height - 8) vy = -vy;
+                if (x < 22 || x > c.width - 22) vx = -vx;
+                ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
+                ctx.fillStyle = '#fff';
+                for (let i = 0; i < c.height; i += 15) ctx.fillRect(c.width / 2 - 1, i, 2, 10);
+                const clamp = v => Math.max(0, Math.min(c.height - 80, v));
+                ctx.fillRect(4, clamp(y - 40), 8, 80);
+                ctx.fillRect(c.width - 12, clamp(y - 40), 8, 80);
+                ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+                requestAnimationFrame(frame);
+            })();
+        })();
+
+        (function matrixPreview() {
+            const c = document.getElementById('prev-matrix'), ctx = c.getContext('2d');
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789アイウエオカキクケコ';
+            const size = 14, drops = Array.from({ length: Math.floor(c.width / size) }, () => Math.random() * -30);
+            setInterval(() => {
+                ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, c.width, c.height);
+                ctx.fillStyle = '#0f0'; ctx.font = `${size}px monospace`;
+                drops.forEach((d, i) => {
+                    ctx.fillText(chars[Math.floor(Math.random() * chars.length)], i * size, d * size);
+                    drops[i] = (d * size > c.height && Math.random() > 0.97) ? 0 : d + 1;
+                });
+            }, 60);
+        })();
+    </script>
+</body>
+</html>
